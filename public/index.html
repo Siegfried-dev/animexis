@@ -1,0 +1,1223 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=yes">
+  <title>AniStream · Anime Streaming</title>
+  <!-- Bootstrap 5 + Icons -->
+  <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.2/dist/css/bootstrap.min.css" rel="stylesheet">
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.min.css">
+  <!-- Font Awesome -->
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css">
+  <!-- Swiper CSS (carousel) -->
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/swiper@11/swiper-bundle.min.css" />
+  <!-- HLS.js -->
+  <script src="https://cdn.jsdelivr.net/npm/hls.js@latest"></script>
+  <style>
+    /* ----- GLOBAL VARIABLES & RESETS ----- */
+    :root {
+      --primary: #6c5ce7;
+      --primary-glow: rgba(108, 92, 231, 0.4);
+      --dark-bg: #0b0c10;
+      --card-bg: #1f1f2b;
+      --card-hover: #2a2a3a;
+      --text-light: #eaeaea;
+      --text-muted: #a0a0b0;
+      --border-glow: 0 0 15px var(--primary-glow);
+      --transition: all 0.25s cubic-bezier(0.2, 0, 0, 1);
+    }
+    body {
+      background-color: var(--dark-bg);
+      color: var(--text-light);
+      font-family: 'Inter', system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
+      overflow-x: hidden;
+      scroll-behavior: smooth;
+    }
+    ::-webkit-scrollbar { width: 8px; height: 8px; }
+    ::-webkit-scrollbar-track { background: #1a1a24; }
+    ::-webkit-scrollbar-thumb { background: var(--primary); border-radius: 20px; }
+    ::-webkit-scrollbar-thumb:hover { background: #5a4bcf; }
+
+    /* ----- NAVBAR ----- */
+    .navbar {
+      background: rgba(10, 10, 15, 0.85) !important;
+      backdrop-filter: blur(12px);
+      border-bottom: 1px solid rgba(255,255,255,0.05);
+      box-shadow: 0 4px 30px rgba(0,0,0,0.3);
+    }
+    .navbar-brand {
+      font-weight: 700;
+      font-size: 1.6rem;
+      background: linear-gradient(135deg, #a990ff, #6c5ce7);
+      -webkit-background-clip: text;
+      -webkit-text-fill-color: transparent;
+      letter-spacing: -0.5px;
+    }
+    .nav-link {
+      color: #ccc !important;
+      font-weight: 500;
+      margin: 0 0.2rem;
+      transition: var(--transition);
+      position: relative;
+    }
+    .nav-link:hover, .nav-link.active {
+      color: white !important;
+      text-shadow: 0 0 8px var(--primary-glow);
+    }
+    .nav-link.active::after {
+      content: '';
+      position: absolute;
+      bottom: 0;
+      left: 0.5rem;
+      right: 0.5rem;
+      height: 2px;
+      background: var(--primary);
+      border-radius: 2px;
+      box-shadow: var(--border-glow);
+    }
+    .search-form {
+      background: rgba(255,255,255,0.03);
+      border: 1px solid rgba(255,255,255,0.05);
+      border-radius: 40px;
+      overflow: hidden;
+      transition: var(--transition);
+      position: relative;
+    }
+    .search-form:focus-within {
+      border-color: var(--primary);
+      box-shadow: 0 0 0 3px var(--primary-glow);
+    }
+    .search-form input {
+      background: transparent;
+      border: none;
+      color: white;
+      padding: 0.75rem 1.2rem;
+      width: 250px;
+    }
+    .search-form input::placeholder { color: #6a6a7a; }
+    .search-form button {
+      background: transparent;
+      border: none;
+      color: #aaa;
+      padding-right: 1.2rem;
+      transition: var(--transition);
+    }
+    .search-form button:hover { color: var(--primary); }
+
+    /* ----- SEARCH SUGGESTIONS DROPDOWN ----- */
+    .suggestions-dropdown {
+      position: absolute;
+      top: calc(100% + 8px);
+      left: 0;
+      right: 0;
+      background: #1a1a24;
+      border: 1px solid rgba(255,255,255,0.1);
+      border-radius: 20px;
+      box-shadow: 0 20px 40px -10px black;
+      z-index: 1000;
+      max-height: 400px;
+      overflow-y: auto;
+      display: none;
+      backdrop-filter: blur(10px);
+    }
+    .suggestions-dropdown.show { display: block; }
+    .suggestion-item {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      padding: 10px 16px;
+      cursor: pointer;
+      transition: var(--transition);
+      border-bottom: 1px solid rgba(255,255,255,0.05);
+    }
+    .suggestion-item:last-child { border-bottom: none; }
+    .suggestion-item:hover {
+      background: rgba(108,92,231,0.2);
+    }
+    .suggestion-img {
+      width: 40px;
+      height: 56px;
+      object-fit: cover;
+      border-radius: 8px;
+      background: var(--card-bg);
+    }
+    .suggestion-info {
+      flex: 1;
+    }
+    .suggestion-title {
+      font-weight: 600;
+      font-size: 0.95rem;
+      margin-bottom: 4px;
+    }
+    .suggestion-year {
+      font-size: 0.8rem;
+      color: var(--text-muted);
+    }
+    .suggestion-loading, .suggestion-error, .suggestion-empty {
+      padding: 16px;
+      text-align: center;
+      color: var(--text-muted);
+    }
+    .suggestion-loading i { margin-right: 8px; }
+
+    /* ----- SECTION TITLES ----- */
+    .section-title {
+      font-weight: 600;
+      margin-bottom: 1.8rem;
+      position: relative;
+      display: inline-block;
+    }
+    .section-title::after {
+      content: '';
+      position: absolute;
+      bottom: -8px;
+      left: 0;
+      width: 60px;
+      height: 4px;
+      background: linear-gradient(90deg, var(--primary), #a990ff);
+      border-radius: 4px;
+      box-shadow: var(--border-glow);
+    }
+
+    /* ----- ANIME CARDS (GRID) ----- */
+    .anime-card {
+      background: var(--card-bg);
+      border: 1px solid rgba(255,255,255,0.02);
+      border-radius: 20px;
+      overflow: hidden;
+      transition: var(--transition);
+      cursor: pointer;
+      height: 100%;
+      box-shadow: 0 10px 20px -5px rgba(0,0,0,0.5);
+    }
+    .anime-card:hover {
+      transform: translateY(-8px) scale(1.02);
+      background: var(--card-hover);
+      border-color: rgba(108, 92, 231, 0.3);
+      box-shadow: 0 20px 30px -8px rgba(108, 92, 231, 0.3);
+    }
+    .card-img-wrapper {
+      position: relative;
+      padding-top: 140%;
+      overflow: hidden;
+    }
+    .card-img-wrapper img {
+      position: absolute;
+      top: 0;
+      left: 0;
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+      transition: transform 0.5s ease;
+    }
+    .anime-card:hover img { transform: scale(1.1); }
+    .episode-badge {
+      position: absolute;
+      top: 12px;
+      right: 12px;
+      background: rgba(0,0,0,0.8);
+      backdrop-filter: blur(4px);
+      color: white;
+      font-size: 0.75rem;
+      font-weight: 600;
+      padding: 0.35rem 0.8rem;
+      border-radius: 30px;
+      border: 1px solid var(--primary);
+      box-shadow: 0 0 15px var(--primary-glow);
+      z-index: 2;
+    }
+    .card-body {
+      padding: 1rem 1rem 1.2rem;
+    }
+    .card-title {
+      font-size: 1rem;
+      font-weight: 600;
+      line-height: 1.4;
+      margin-bottom: 0.25rem;
+      display: -webkit-box;
+      -webkit-line-clamp: 2;
+      -webkit-box-orient: vertical;
+      overflow: hidden;
+    }
+    .card-sub {
+      font-size: 0.8rem;
+      color: var(--text-muted);
+    }
+
+    /* ----- HERO SWIPER (CAROUSEL) ----- */
+    .hero-swiper {
+      border-radius: 24px;
+      overflow: hidden;
+      box-shadow: 0 30px 40px -15px black;
+      margin-bottom: 2rem;
+    }
+    .hero-slide {
+      position: relative;
+      height: 400px;
+      background: #111;
+    }
+    .hero-slide img {
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+      opacity: 0.4;
+      transition: transform 8s ease;
+    }
+    .swiper-slide-active img { transform: scale(1.1); }
+    .hero-content {
+      position: absolute;
+      bottom: 0;
+      left: 0;
+      right: 0;
+      padding: 3rem 2rem;
+      background: linear-gradient(to top, rgba(0,0,0,0.9), transparent);
+      color: white;
+    }
+    .hero-title {
+      font-size: 2.2rem;
+      font-weight: 700;
+      text-shadow: 0 2px 10px black;
+    }
+    .hero-btn {
+      background: var(--primary);
+      border: none;
+      padding: 0.6rem 2rem;
+      border-radius: 40px;
+      font-weight: 600;
+      box-shadow: 0 0 20px var(--primary-glow);
+      transition: var(--transition);
+    }
+    .hero-btn:hover { background: #5a4bcf; transform: scale(1.05); }
+
+    /* ----- GENRE PILLS ----- */
+    .genre-pill {
+      display: inline-block;
+      background: rgba(255,255,255,0.02);
+      border: 1px solid rgba(255,255,255,0.05);
+      color: #ddd;
+      padding: 0.6rem 1.5rem;
+      margin: 0.3rem;
+      border-radius: 40px;
+      font-size: 0.9rem;
+      font-weight: 500;
+      transition: var(--transition);
+      cursor: pointer;
+      text-decoration: none;
+    }
+    .genre-pill:hover {
+      background: var(--primary);
+      color: white;
+      border-color: var(--primary);
+      transform: translateY(-2px);
+      box-shadow: 0 10px 20px -5px var(--primary-glow);
+    }
+
+    /* ----- MODALS (VIDEO & IFRAME) ----- */
+    .video-modal .modal-content {
+      background: #0b0c10;
+      border: 1px solid #2a2a3a;
+      border-radius: 28px;
+    }
+    .video-modal .modal-header {
+      border-bottom: 1px solid #2a2a3a;
+      padding: 1rem 1.5rem;
+    }
+    .video-modal .modal-title {
+      color: white;
+      font-weight: 600;
+    }
+    .btn-close { filter: invert(1) brightness(0.8); }
+    #videoPlayer {
+      width: 100%;
+      max-height: 70vh;
+      background: black;
+      border-radius: 16px;
+    }
+
+    /* ----- DETAILS PAGE (ENHANCED) ----- */
+    .details-quick-actions {
+      display: flex;
+      gap: 1rem;
+      flex-wrap: wrap;
+      margin: 1.5rem 0;
+    }
+    .watch-btn {
+      background: var(--primary);
+      border: none;
+      padding: 0.7rem 2rem;
+      border-radius: 40px;
+      font-weight: 600;
+      box-shadow: 0 0 20px var(--primary-glow);
+      transition: var(--transition);
+    }
+    .watch-btn:hover {
+      background: #5a4bcf;
+      transform: scale(1.05);
+    }
+    .trailer-btn {
+      background: rgba(255,255,255,0.05);
+      border: 1px solid rgba(255,255,255,0.1);
+      color: white;
+      padding: 0.7rem 2rem;
+      border-radius: 40px;
+      font-weight: 500;
+      transition: var(--transition);
+    }
+    .trailer-btn:hover {
+      background: rgba(255,255,255,0.15);
+      border-color: var(--primary);
+    }
+    .info-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(200px, 1fr));
+      gap: 1rem;
+      margin: 1.5rem 0;
+    }
+    .info-item {
+      background: rgba(255,255,255,0.02);
+      border: 1px solid rgba(255,255,255,0.03);
+      border-radius: 16px;
+      padding: 1rem;
+    }
+    .info-label {
+      font-size: 0.75rem;
+      text-transform: uppercase;
+      letter-spacing: 0.5px;
+      color: var(--text-muted);
+      margin-bottom: 0.25rem;
+    }
+    .info-value {
+      font-weight: 600;
+      font-size: 1.1rem;
+    }
+    .episodes-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(140px, 1fr));
+      gap: 0.75rem;
+      margin-top: 1rem;
+    }
+    .episode-card {
+      background: rgba(255,255,255,0.02);
+      border: 1px solid rgba(255,255,255,0.03);
+      border-radius: 14px;
+      padding: 1rem 0.5rem;
+      text-align: center;
+      transition: var(--transition);
+      cursor: pointer;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 0.5rem;
+    }
+    .episode-card:hover {
+      background: rgba(108,92,231,0.15);
+      border-color: var(--primary);
+      transform: translateY(-4px);
+    }
+    .episode-number {
+      font-weight: 700;
+      font-size: 1.2rem;
+      color: var(--primary);
+    }
+    .episode-play {
+      background: var(--primary);
+      width: 36px;
+      height: 36px;
+      border-radius: 50%;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      color: white;
+      opacity: 0.8;
+      transition: var(--transition);
+    }
+    .episode-card:hover .episode-play {
+      opacity: 1;
+      transform: scale(1.1);
+    }
+    .synopsis {
+      line-height: 1.7;
+      color: #d0d0e0;
+      max-width: 900px;
+    }
+    .details-banner-wrapper {
+      position: relative;
+      width: 100%;
+      margin-bottom: 2rem;
+    }
+    .details-banner {
+      height: 400px;
+      background-size: cover;
+      background-position: center 30%;
+      border-radius: 0 0 40px 40px;
+      box-shadow: 0 20px 30px -10px rgba(0,0,0,0.8), 0 0 0 2px rgba(108,92,231,0.2) inset;
+      position: relative;
+    }
+    .details-banner::after {
+      content: '';
+      position: absolute;
+      bottom: 0;
+      left: 0;
+      right: 0;
+      height: 150px;
+      background: linear-gradient(to top, var(--dark-bg), transparent);
+      pointer-events: none;
+    }
+    .banner-overlay {
+      position: absolute;
+      top: 0;
+      left: 0;
+      width: 100%;
+      height: 100%;
+      background: linear-gradient(90deg, rgba(11,12,16,0.8) 0%, rgba(0,0,0,0.4) 50%, rgba(11,12,16,0.7) 100%);
+      border-radius: 0 0 40px 40px;
+    }
+    .poster-col {
+      margin-top: -150px;
+      position: relative;
+      z-index: 10;
+    }
+    .details-poster {
+      border-radius: 24px;
+      box-shadow: 0 30px 40px -15px black, 0 0 0 2px rgba(108,92,231,0.3);
+      transition: var(--transition);
+      width: 100%;
+    }
+    .details-poster:hover {
+      transform: scale(1.02);
+      box-shadow: 0 30px 40px -10px var(--primary-glow);
+    }
+    .details-info {
+      margin-top: 20px;
+    }
+    .details-info h2 {
+      font-weight: 700;
+      text-shadow: 0 2px 10px rgba(0,0,0,0.5);
+    }
+    @media (max-width: 768px) {
+      .details-banner { height: 250px; }
+      .poster-col { margin-top: -100px; }
+      .poster-col .details-poster { max-width: 200px; margin: 0 auto; }
+      .hero-title { font-size: 1.5rem; }
+      .hero-slide { height: 280px; }
+      .search-form input { width: 140px; }
+    }
+
+    /* ----- SKELETON LOADING ANIMATION ----- */
+    .skeleton {
+      background: linear-gradient(90deg, #1f1f2b 25%, #2a2a3a 50%, #1f1f2b 75%);
+      background-size: 200% 100%;
+      animation: loading 1.5s infinite;
+    }
+    @keyframes loading { 0% { background-position: 200% 0; } 100% { background-position: -200% 0; } }
+
+    .fade-up { animation: fadeUp 0.5s ease forwards; }
+    @keyframes fadeUp { from { opacity: 0; transform: translateY(20px); } to { opacity: 1; transform: translateY(0); } }
+  </style>
+</head>
+<body>
+
+  <!-- ==================== NAVBAR ==================== -->
+  <nav class="navbar navbar-expand-lg navbar-dark sticky-top">
+    <div class="container">
+      <a class="navbar-brand" href="#"><i class="fas fa-infinity me-2" style="color: #6c5ce7;"></i>AniStream</a>
+      <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navbarMain">
+        <span class="navbar-toggler-icon"></span>
+      </button>
+      <div class="collapse navbar-collapse" id="navbarMain">
+        <ul class="navbar-nav me-auto mb-2 mb-lg-0">
+          <li class="nav-item"><a class="nav-link active" data-page="home" href="#home">Home</a></li>
+          <li class="nav-item"><a class="nav-link" data-page="search" href="#search">Search</a></li>
+          <li class="nav-item"><a class="nav-link" data-page="genres" href="#genres">Genres</a></li>
+        </ul>
+        <form class="d-flex position-relative" onsubmit="event.preventDefault(); performSearchFromNav();">
+          <div class="search-form d-flex align-items-center">
+            <input type="text" id="navSearchInput" placeholder="Search anime..." autocomplete="off">
+            <button type="submit"><i class="fas fa-search"></i></button>
+          </div>
+          <!-- Suggestions dropdown -->
+          <div id="suggestionsDropdown" class="suggestions-dropdown"></div>
+        </form>
+      </div>
+    </div>
+  </nav>
+
+  <!-- ==================== MAIN DYNAMIC CONTENT ==================== -->
+  <main class="container my-4" id="mainContent">
+    <!-- home will be loaded by default -->
+  </main>
+
+  <!-- ==================== FOOTER ==================== -->
+  <footer class="bg-black bg-opacity-50 py-4 mt-5 border-top border-secondary">
+    <div class="container text-center text-muted">
+      <i class="fas fa-heart text-danger me-2"></i> AniStream · All data sourced from Anitaku & AniList
+    </div>
+  </footer>
+
+  <!-- ==================== MODALS ==================== -->
+
+  <!-- Video Player Modal (direct mp4/hls) -->
+  <div class="modal fade video-modal" id="videoModal" tabindex="-1" aria-hidden="true">
+    <div class="modal-dialog modal-xl modal-dialog-centered">
+      <div class="modal-content">
+        <div class="modal-header">
+          <h5 class="modal-title" id="videoModalLabel">Now Playing</h5>
+          <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+        </div>
+        <div class="modal-body p-0">
+          <video id="videoPlayer" controls autoplay playsinline></video>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Iframe Modal (for external players) -->
+  <div class="modal fade" id="iframeModal" tabindex="-1" aria-hidden="true">
+    <div class="modal-dialog modal-xl modal-dialog-centered">
+      <div class="modal-content">
+        <div class="modal-header">
+          <h5 class="modal-title" id="iframeModalLabel">External Player</h5>
+          <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+        </div>
+        <div class="modal-body p-0" style="height: 70vh;">
+          <iframe id="episodeIframe" width="100%" height="100%" frameborder="0" allowfullscreen allow="autoplay"></iframe>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Scripts -->
+  <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.2/dist/js/bootstrap.bundle.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/swiper@11/swiper-bundle.min.js"></script>
+  <script>
+    (function() {
+      // -------------------- CONFIG --------------------
+      const API_BASE = '/api/anime';
+      let activePage = 'home';
+      let currentAnimeId = null;
+      let swiperInstance = null;
+
+      // modals
+      const videoModal = new bootstrap.Modal(document.getElementById('videoModal'));
+      const iframeModal = new bootstrap.Modal(document.getElementById('iframeModal'));
+      let hlsPlayer = null;
+
+      // helper: cleanup HLS
+      function destroyHls() {
+        if (hlsPlayer) {
+          hlsPlayer.destroy();
+          hlsPlayer = null;
+        }
+      }
+
+      // -------------------- ROUTING --------------------
+      function navigateTo(page, param = '') {
+        history.pushState(null, '', `#${page}${param ? '/' + param : ''}`);
+        loadPage(page, param);
+      }
+
+      window.addEventListener('popstate', () => {
+        const hash = window.location.hash.slice(1) || 'home';
+        const [page, param] = hash.split('/');
+        loadPage(page, param);
+      });
+
+      async function loadPage(page, param = '') {
+        activePage = page;
+        document.querySelectorAll('.nav-link').forEach(link => link.classList.remove('active'));
+        const activeLink = document.querySelector(`.nav-link[data-page="${page}"]`);
+        if (activeLink) activeLink.classList.add('active');
+
+        const main = document.getElementById('mainContent');
+        main.innerHTML = `<div class="text-center py-5"><div class="spinner-border text-primary" role="status"></div><p class="mt-2">Loading...</p></div>`;
+
+        if (page === 'home') await renderHome();
+        else if (page === 'search') renderSearch();
+        else if (page === 'genres') await renderGenres();
+        else if (page === 'details') await renderDetails(param);
+        else if (page === 'genre') await renderGenreList(param);
+        else renderHome();
+      }
+
+      // -------------------- HELPER: SPLIT GENRES WITH COMMAS --------------------
+      function createGenrePillsFromData(genresArray) {
+        if (!genresArray || !Array.isArray(genresArray)) return '';
+        const pills = [];
+        genresArray.forEach(g => {
+          // Split by comma and trim each part
+          const names = g.name.split(',').map(s => s.trim()).filter(s => s);
+          names.forEach(name => {
+            // Generate slug (remove special chars, replace spaces with hyphens)
+            const slug = name.toLowerCase().replace(/\s+/g, '-').replace(/[^\w-]/g, '');
+            pills.push(`<span class="genre-pill" onclick="navigateToGenre('${slug}')">${name}</span>`);
+          });
+        });
+        return pills.join('');
+      }
+
+      // -------------------- HOME (with hero carousel & sections) --------------------
+      async function renderHome() {
+        let html = `
+          <div class="hero-swiper swiper my-4" id="heroSwiper">
+            <div class="swiper-wrapper" id="heroWrapper"></div>
+            <div class="swiper-pagination"></div>
+            <div class="swiper-button-prev"></div>
+            <div class="swiper-button-next"></div>
+          </div>
+          <h2 class="section-title"><i class="fas fa-clock me-2"></i>Recent Episodes</h2>
+          <div class="row row-cols-2 row-cols-sm-3 row-cols-md-4 row-cols-lg-5 g-3 mb-5" id="recentGrid"></div>
+
+          <h2 class="section-title"><i class="fas fa-fire me-2"></i>Popular Anime</h2>
+          <div class="row row-cols-2 row-cols-sm-3 row-cols-md-4 row-cols-lg-5 g-3 mb-5" id="popularGrid"></div>
+
+          <h2 class="section-title"><i class="fas fa-tags me-2"></i>Explore Genres</h2>
+          <div class="d-flex flex-wrap justify-content-center" id="genrePills"></div>
+        `;
+        document.getElementById('mainContent').innerHTML = html;
+
+        // fetch data concurrently
+        const [recentRes, popularRes, genresRes] = await Promise.all([
+          fetch(`${API_BASE}/recent?page=1`).then(r => r.json()),
+          fetch(`${API_BASE}/popular?page=1`).then(r => r.json()),
+          fetch(`${API_BASE}/genres`).then(r => r.json())
+        ]);
+
+        // render hero with recent episodes (first 5)
+        const heroItems = (recentRes.episodes || []).slice(0, 5).map(ep => ({
+          image: ep.image,
+          title: ep.title,
+          id: ep.slug || ep.id
+        }));
+        renderHero(heroItems);
+
+        // recent grid
+        renderAnimeGrid('recentGrid', recentRes.episodes || [], 'episode');
+        // popular grid
+        renderAnimeGrid('popularGrid', popularRes.results || [], 'popular');
+        // genre pills - use split helper
+        const genreContainer = document.getElementById('genrePills');
+        if (genresRes.genres) {
+          genreContainer.innerHTML = createGenrePillsFromData(genresRes.genres);
+        }
+
+        initSwiper();
+      }
+
+      function renderHero(items) {
+        const wrapper = document.getElementById('heroWrapper');
+        if (!items.length) return;
+        wrapper.innerHTML = items.map(item => `
+          <div class="swiper-slide hero-slide" onclick="fetchDetails('${item.id}')">
+            <img src="${item.image || 'https://placehold.co/1200x400/1f1f2b/6c5ce7?text=No+Image'}" loading="lazy">
+            <div class="hero-content">
+              <h3 class="hero-title">${item.title}</h3>
+              <button class="btn hero-btn mt-2"><i class="fas fa-play me-2"></i>View Details</button>
+            </div>
+          </div>
+        `).join('');
+      }
+
+      function initSwiper() {
+        if (swiperInstance) swiperInstance.destroy();
+        swiperInstance = new Swiper('.hero-swiper', {
+          loop: true,
+          autoplay: { delay: 5000 },
+          pagination: { el: '.swiper-pagination', clickable: true },
+          navigation: { nextEl: '.swiper-button-next', prevEl: '.swiper-button-prev' },
+          effect: 'fade',
+          fadeEffect: { crossFade: true }
+        });
+      }
+
+      function renderAnimeGrid(containerId, items, type) {
+        const grid = document.getElementById(containerId);
+        if (!grid) return;
+        if (!items.length) { grid.innerHTML = '<p class="text-muted">No items</p>'; return; }
+        grid.innerHTML = items.map(item => {
+          const img = item.image || 'https://placehold.co/300x420/1f1f2b/6c5ce7?text=No+Image';
+          const title = item.title || 'Unknown';
+          const id = item.slug || item.id || '';
+          const episodeBadge = (type === 'episode' && item.episode) ? `<span class="episode-badge">${item.episode}</span>` : '';
+          return `
+            <div class="col">
+              <div class="anime-card" onclick="fetchDetails('${id}')">
+                <div class="card-img-wrapper">
+                  <img src="${img}" loading="lazy" alt="${title}">
+                  ${episodeBadge}
+                </div>
+                <div class="card-body">
+                  <div class="card-title">${title}</div>
+                  <div class="card-sub">${item.released || item.year || ''}</div>
+                </div>
+              </div>
+            </div>
+          `;
+        }).join('');
+      }
+
+      // -------------------- SEARCH PAGE --------------------
+      function renderSearch() {
+        document.getElementById('mainContent').innerHTML = `
+          <h2 class="section-title"><i class="fas fa-search me-2"></i>Search Anime</h2>
+          <div class="row mb-4">
+            <div class="col-md-8 mx-auto">
+              <div class="input-group">
+                <input type="text" id="searchInput" class="form-control bg-black bg-opacity-25 text-white border-secondary" placeholder="Enter anime name...">
+                <button class="btn btn-primary" onclick="performSearch()"><i class="fas fa-search"></i> Search</button>
+              </div>
+            </div>
+          </div>
+          <div id="searchResultsGrid" class="row row-cols-2 row-cols-sm-3 row-cols-md-4 row-cols-lg-5 g-3"></div>
+        `;
+      }
+
+      async function performSearch() {
+        const query = document.getElementById('searchInput')?.value.trim();
+        if (!query) return;
+        const grid = document.getElementById('searchResultsGrid');
+        grid.innerHTML = '<div class="col-12 text-center"><div class="spinner-border text-primary"></div></div>';
+        try {
+          const res = await fetch(`${API_BASE}/search?q=${encodeURIComponent(query)}`);
+          const data = await res.json();
+          if (!data.success) throw new Error(data.error);
+          renderAnimeGrid('searchResultsGrid', data.results || [], 'search');
+        } catch (e) {
+          grid.innerHTML = `<div class="alert alert-danger">Error: ${e.message}</div>`;
+        }
+      }
+
+      // -------------------- SEARCH SUGGESTIONS (DEBOUNCED) --------------------
+      const searchInput = document.getElementById('navSearchInput');
+      const suggestionsDropdown = document.getElementById('suggestionsDropdown');
+      let debounceTimer;
+
+      searchInput.addEventListener('input', (e) => {
+        const query = e.target.value.trim();
+        clearTimeout(debounceTimer);
+        if (query.length < 2) {
+          suggestionsDropdown.classList.remove('show');
+          return;
+        }
+        debounceTimer = setTimeout(() => fetchSuggestions(query), 300);
+      });
+
+      // Hide suggestions when clicking outside
+      document.addEventListener('click', (e) => {
+        if (!searchInput.contains(e.target) && !suggestionsDropdown.contains(e.target)) {
+          suggestionsDropdown.classList.remove('show');
+        }
+      });
+
+      async function fetchSuggestions(query) {
+        suggestionsDropdown.innerHTML = `<div class="suggestion-loading"><i class="fas fa-spinner fa-spin"></i> Searching...</div>`;
+        suggestionsDropdown.classList.add('show');
+        try {
+          const res = await fetch(`${API_BASE}/search?q=${encodeURIComponent(query)}&page=1`);
+          const data = await res.json();
+          if (!data.success) throw new Error(data.error);
+          renderSuggestions(data.results || []);
+        } catch (error) {
+          suggestionsDropdown.innerHTML = `<div class="suggestion-error">Error loading suggestions</div>`;
+        }
+      }
+
+      function renderSuggestions(results) {
+        if (!results.length) {
+          suggestionsDropdown.innerHTML = `<div class="suggestion-empty">No results found</div>`;
+          return;
+        }
+        const html = results.slice(0, 8).map(item => {
+          const img = item.image || 'https://placehold.co/40x56/1f1f2b/6c5ce7?text=No+Image';
+          const title = item.title || 'Unknown';
+          const year = item.year || '';
+          const id = item.slug || item.id || '';
+          return `
+            <div class="suggestion-item" onclick="navigateToDetails('${id}')">
+              <img src="${img}" class="suggestion-img" loading="lazy" onerror="this.src='https://placehold.co/40x56/1f1f2b/6c5ce7?text=Error'">
+              <div class="suggestion-info">
+                <div class="suggestion-title">${title}</div>
+                ${year ? `<div class="suggestion-year">${year}</div>` : ''}
+              </div>
+            </div>
+          `;
+        }).join('');
+        suggestionsDropdown.innerHTML = html;
+      }
+
+      window.navigateToDetails = (id) => {
+        suggestionsDropdown.classList.remove('show');
+        navigateTo('details', id);
+      };
+
+      // -------------------- GENRES PAGE --------------------
+      async function renderGenres() {
+        const main = document.getElementById('mainContent');
+        main.innerHTML = '<h2 class="section-title">All Genres</h2><div class="d-flex flex-wrap justify-content-center" id="fullGenresList"></div>';
+        try {
+          const res = await fetch(`${API_BASE}/genres`);
+          const data = await res.json();
+          if (data.genres) {
+            const container = document.getElementById('fullGenresList');
+            container.innerHTML = createGenrePillsFromData(data.genres);
+          }
+        } catch (e) {
+          main.innerHTML += `<div class="alert alert-danger">Failed to load genres</div>`;
+        }
+      }
+
+      async function renderGenreList(slug) {
+        document.getElementById('mainContent').innerHTML = `<h2 class="section-title">Genre: ${slug}</h2><div class="row row-cols-2 row-cols-sm-3 row-cols-md-4 row-cols-lg-5 g-3" id="genreResults"></div>`;
+        try {
+          const res = await fetch(`${API_BASE}/genre/${slug}?page=1`);
+          const data = await res.json();
+          renderAnimeGrid('genreResults', data.results || [], 'genre');
+        } catch (e) {
+          document.getElementById('genreResults').innerHTML = `<div class="alert alert-danger">Error</div>`;
+        }
+      }
+
+      // -------------------- DETAILS PAGE (ENHANCED) --------------------
+      async function renderDetails(id) {
+        currentAnimeId = id;
+        const main = document.getElementById('mainContent');
+        main.innerHTML = `<div class="text-center py-5"><div class="spinner-border text-primary"></div></div>`;
+        try {
+          const res = await fetch(`${API_BASE}/details/${id}`);
+          const data = await res.json();
+          if (!data.success) throw new Error(data.error);
+
+          const {
+            title,
+            image,
+            banner,
+            description,
+            genres,
+            episodes,
+            score,
+            anilistId,
+            format,
+            status,
+            released,
+            type,
+            synonyms,
+            trailer,
+            anilistEpisodeCount,
+            startDate,
+            endDate,
+            scraperTitle
+          } = data;
+
+          const bannerImg = banner || image || 'https://placehold.co/1200x400/1f1f2b/6c5ce7?text=AniStream';
+          const posterImg = image || 'https://placehold.co/300x450/1f1f2b/6c5ce7?text=No+Poster';
+
+          // Format dates nicely
+          const formatDate = (dateObj) => {
+            if (!dateObj || !dateObj.year) return 'Unknown';
+            const { year, month, day } = dateObj;
+            if (month && day) return `${year}-${String(month).padStart(2,'0')}-${String(day).padStart(2,'0')}`;
+            return year;
+          };
+          const startDateStr = startDate ? formatDate(startDate) : null;
+          const endDateStr = endDate ? formatDate(endDate) : null;
+
+          // Genres badges
+          const genreBadges = (genres || []).map(g => `<span class="badge bg-primary bg-opacity-25 me-1 mb-1">${g}</span>`).join('');
+
+          // Other names (synonyms) as a small note
+          const otherNames = synonyms && synonyms.length ? synonyms.join(' · ') : (data.otherNames || '');
+
+          // Episode display
+          let episodesHtml = '';
+          if (episodes && episodes.length) {
+            episodesHtml = episodes.map(ep => `
+              <div class="episode-card" onclick="playEpisode('${ep.url}')">
+                <span class="episode-number">EP ${ep.displayNumber || ep.number}</span>
+                <div class="episode-play"><i class="fas fa-play"></i></div>
+              </div>
+            `).join('');
+          } else {
+            episodesHtml = '<p class="text-muted">No episodes listed</p>';
+          }
+
+          // First episode quick link
+          const firstEpisode = episodes && episodes.length ? episodes[0] : null;
+
+          // Trailer check (AniList trailer object: { id, site })
+          const trailerUrl = trailer && trailer.site === 'youtube' 
+            ? `https://www.youtube.com/watch?v=${trailer.id}` 
+            : (trailer ? (trailer.id || null) : null);
+
+          main.innerHTML = `
+            <!-- Banner with poster overlay -->
+            <div class="details-banner-wrapper">
+              <div class="details-banner" style="background-image: url('${bannerImg}');">
+                <div class="banner-overlay" style="background: linear-gradient(90deg, rgba(11,12,16,0.8) 0%, rgba(0,0,0,0.4) 50%, rgba(11,12,16,0.7) 100%);"></div>
+              </div>
+              <div class="container position-relative">
+                <div class="row">
+                  <div class="col-md-3 poster-col">
+                    <img src="${posterImg}" class="details-poster img-fluid" alt="poster">
+                  </div>
+                  <div class="col-md-9 details-info">
+                    <h2>${title} ${score ? `<span class="badge bg-warning text-dark ms-2"><i class="fas fa-star"></i> ${score}%</span>` : ''}</h2>
+                    <div class="mb-2">${genreBadges}</div>
+                    
+                    <!-- Quick actions -->
+                    <div class="details-quick-actions">
+                      ${firstEpisode ? `<button class="watch-btn" onclick="playEpisode('${firstEpisode.url}')"><i class="fas fa-play me-2"></i>Watch First Episode</button>` : ''}
+                      ${trailerUrl ? `<button class="trailer-btn" onclick="window.open('${trailerUrl}', '_blank')"><i class="fab fa-youtube me-2"></i>Trailer</button>` : ''}
+                    </div>
+
+                    <!-- Key info as grid -->
+                    <div class="info-grid">
+                      <div class="info-item">
+                        <div class="info-label">Format</div>
+                        <div class="info-value">${format || type || 'TV'}</div>
+                      </div>
+                      <div class="info-item">
+                        <div class="info-label">Status</div>
+                        <div class="info-value">${status || 'Unknown'}</div>
+                      </div>
+                      <div class="info-item">
+                        <div class="info-label">Episodes</div>
+                        <div class="info-value">${anilistEpisodeCount || episodes.length || '?'}</div>
+                      </div>
+                      <div class="info-item">
+                        <div class="info-label">Aired</div>
+                        <div class="info-value">${startDateStr || released || 'N/A'} ${endDateStr ? ' to ' + endDateStr : ''}</div>
+                      </div>
+                    </div>
+
+                    <!-- Other names -->
+                    ${otherNames ? `<div class="mb-3"><i class="fas fa-tag text-primary me-2"></i><span class="text-muted">Also known as:</span> ${otherNames}</div>` : ''}
+
+                    <!-- Synopsis -->
+                    <div class="synopsis mt-3">
+                      ${description ? description.replace(/<[^>]*>/g, '').substring(0, 1000) + (description.length > 1000 ? '…' : '') : 'No description available.'}
+                    </div>
+                  </div>
+                </div>
+              </div>
+            </div>
+
+            <hr class="my-5">
+
+            <!-- Episodes section -->
+            <div class="container">
+              <div class="d-flex justify-content-between align-items-center mb-3">
+                <h4><i class="fas fa-list me-2"></i>Episodes (${episodes.length})</h4>
+                ${firstEpisode ? `<button class="btn btn-outline-primary" onclick="playEpisode('${firstEpisode.url}')"><i class="fas fa-play"></i> Start Watching</button>` : ''}
+              </div>
+              <div class="episodes-grid">
+                ${episodesHtml}
+              </div>
+            </div>
+          `;
+        } catch (e) {
+          main.innerHTML = `<div class="alert alert-danger">Failed to load details: ${e.message}</div>`;
+        }
+      }
+
+      // -------------------- EPISODE PLAYBACK (FIXED) --------------------
+      // Helper: determine if a URL is likely a direct video file
+      function isVideoFile(url) {
+        const videoExtensions = ['.mp4', '.m3u8', '.mkv', '.webm', '.avi', '.mov', '.flv', '.ts'];
+        const lower = url.toLowerCase();
+        return videoExtensions.some(ext => lower.includes(ext));
+      }
+
+      // Helper: determine if a URL is an embed page (should be iframed)
+      function isEmbedPage(url) {
+        // Common patterns for embed pages
+        const embedPatterns = [
+          '/embed/', '/e/', '/v/', '/player/', '/play/', '/watch/',
+          'vibeplayer', 'otakuhg', 'otakuvid', 'myvidplay', 'upnvids',
+          'gogoanime', 'gogocdn', 'dood', 'mp4upload', 'fembed', 'mcloud'
+        ];
+        const lower = url.toLowerCase();
+        return embedPatterns.some(pattern => lower.includes(pattern));
+      }
+
+      async function playEpisode(episodeUrl) {
+        try {
+          console.log('🎬 Fetching episode info for:', episodeUrl);
+          const infoRes = await fetch(`${API_BASE}/episode-info?url=${encodeURIComponent(episodeUrl)}`);
+          const info = await infoRes.json();
+          console.log('📦 Episode info response:', info);
+
+          if (!info.success) throw new Error(info.error || 'Failed to load episode');
+
+          const title = info.title || 'Now Playing';
+          const rawSources = info.videoSources || [];
+          const responseIframe = info.iframe;
+
+          // Separate sources into video files and embed pages
+          const videoSources = rawSources.filter(s => isVideoFile(s.url));
+          const embedSources = rawSources.filter(s => !isVideoFile(s.url) && isEmbedPage(s.url));
+
+          console.log(`📺 Video files: ${videoSources.length}, Embeds: ${embedSources.length}, iframe from response: ${responseIframe ? 'yes' : 'no'}`);
+
+          // Prioritize: direct video files > embed pages > response iframe
+          if (videoSources.length > 0) {
+            tryPlaySources(videoSources, title, embedSources, responseIframe);
+          } else if (embedSources.length > 0) {
+            // Try embed sources as iframes
+            tryEmbedSources(embedSources, title, responseIframe);
+          } else if (responseIframe) {
+            showIframe(responseIframe, title);
+          } else {
+            // Last resort: offer to open the episode page directly
+            if (confirm('No playable sources found. Open the episode page in a new tab?')) {
+              window.open(episodeUrl, '_blank');
+            }
+          }
+        } catch (e) {
+          console.error('❌ Error in playEpisode:', e);
+          alert('Error loading episode: ' + e.message);
+        }
+      }
+
+      function tryPlaySources(sources, title, embedFallbacks = [], iframeFallback = null, index = 0) {
+        if (index >= sources.length) {
+          // All video sources failed, try embeds
+          if (embedFallbacks.length > 0) {
+            console.log('🔄 All video sources failed, trying embed pages');
+            tryEmbedSources(embedFallbacks, title, iframeFallback);
+          } else if (iframeFallback) {
+            console.log('🔄 No video sources, falling back to iframe');
+            showIframe(iframeFallback, title);
+          } else {
+            alert('No playable video sources found for this episode.');
+          }
+          return;
+        }
+
+        const source = sources[index];
+        const video = document.getElementById('videoPlayer');
+        document.getElementById('videoModalLabel').textContent = title;
+        destroyHls();
+
+        const streamUrl = `${API_BASE}/stream?url=${encodeURIComponent(source.url)}`;
+        console.log(`🎥 Trying video source ${index + 1}: ${source.url} -> ${streamUrl}`);
+
+        const tryNext = () => {
+          video.pause();
+          video.src = '';
+          tryPlaySources(sources, title, embedFallbacks, iframeFallback, index + 1);
+        };
+
+        // Set a timeout to detect if video fails to load
+        const timeoutId = setTimeout(() => {
+          console.warn('⏱️ Video load timeout, trying next source');
+          tryNext();
+        }, 10000); // 10 seconds timeout
+
+        const cleanup = () => clearTimeout(timeoutId);
+
+        if (source.url.includes('.m3u8')) {
+          if (Hls.isSupported()) {
+            hlsPlayer = new Hls();
+            hlsPlayer.loadSource(streamUrl);
+            hlsPlayer.attachMedia(video);
+            hlsPlayer.on(Hls.Events.MANIFEST_PARSED, () => {
+              clearTimeout(timeoutId);
+              video.play().catch(e => console.warn('Play failed', e));
+            });
+            hlsPlayer.on(Hls.Events.ERROR, (event, data) => {
+              if (data.fatal) {
+                console.error('HLS fatal error', data);
+                cleanup();
+                tryNext();
+              }
+            });
+          } else if (video.canPlayType('application/vnd.apple.mpegurl')) {
+            video.src = streamUrl;
+            video.addEventListener('loadedmetadata', () => {
+              clearTimeout(timeoutId);
+              video.play().catch(e => console.warn('Play failed', e));
+            }, { once: true });
+            video.addEventListener('error', () => {
+              cleanup();
+              tryNext();
+            }, { once: true });
+          } else {
+            cleanup();
+            tryNext();
+            return;
+          }
+        } else {
+          video.src = streamUrl;
+          video.addEventListener('loadedmetadata', () => {
+            clearTimeout(timeoutId);
+            video.play().catch(e => console.warn('Play failed', e));
+          }, { once: true });
+          video.addEventListener('error', () => {
+            cleanup();
+            tryNext();
+          }, { once: true });
+        }
+
+        videoModal.show();
+      }
+
+      function tryEmbedSources(sources, title, iframeFallback = null, index = 0) {
+        if (index >= sources.length) {
+          if (iframeFallback) {
+            console.log('🔄 All embeds failed, using response iframe');
+            showIframe(iframeFallback, title);
+          } else {
+            alert('No playable embed sources found.');
+          }
+          return;
+        }
+        const embedUrl = sources[index].url;
+        console.log(`🖼️ Trying embed source ${index + 1}: ${embedUrl}`);
+        showIframe(embedUrl, title);
+        // Note: If the iframe fails to load, the user can close and try next? We could add a "next" button, but for simplicity we just show the first.
+        // If you want fallback between embeds, you'd need to detect iframe load error, which is tricky due to cross-origin.
+        // We'll assume the first embed works.
+      }
+
+      function showIframe(src, title) {
+        document.getElementById('iframeModalLabel').textContent = title;
+        const iframe = document.getElementById('episodeIframe');
+        iframe.src = src;
+        iframeModal.show();
+      }
+
+      // -------------------- GLOBAL EXPOSED FUNCTIONS --------------------
+      window.fetchDetails = (id) => { navigateTo('details', id); };
+      window.playEpisode = playEpisode;
+      window.performSearch = performSearch;
+      window.performSearchFromNav = () => {
+        const query = document.getElementById('navSearchInput').value.trim();
+        if (query) {
+          navigateTo('search');
+          setTimeout(() => {
+            document.getElementById('searchInput').value = query;
+            performSearch();
+          }, 200);
+        }
+      };
+      window.navigateToGenre = (slug) => { navigateTo('genre', slug); };
+      window.renderHome = renderHome; // for nav
+
+      // initial load
+      const hash = window.location.hash.slice(1) || 'home';
+      const [page, param] = hash.split('/');
+      loadPage(page, param);
+
+      // modal cleanup
+      document.getElementById('videoModal').addEventListener('hidden.bs.modal', () => {
+        const video = document.getElementById('videoPlayer');
+        video.pause();
+        video.src = '';
+        destroyHls();
+      });
+      document.getElementById('iframeModal').addEventListener('hidden.bs.modal', () => {
+        document.getElementById('episodeIframe').src = '';
+      });
+    })();
+  </script>
+</body>
+</html>
